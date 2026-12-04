@@ -1,6 +1,6 @@
 // 1. Create a free Supabase project and paste its URL and anon key below.
-const SUPABASE_URL = "PASTE_YOUR_SUPABASE_PROJECT_URL_HERE";
-const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE";
+const SUPABASE_URL = "http://localhost:3000";
+const SUPABASE_ANON_KEY = "sb_publishable_TBXHCRinBRWjAFHWtmqLyA_x1HMBB4p";
 
 const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_");
 const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
