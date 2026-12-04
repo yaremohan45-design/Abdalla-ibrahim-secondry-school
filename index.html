@@ -1,286 +1,332 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123b35">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Abdalla Ibrahim School</title>
   <link rel="stylesheet" href="styles.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
+
 <body>
 
-<!-- LOGIN -->
-<div id="authView" class="auth-shell">
-  <section class="auth-brand">
-    <div class="brand-mark">AI</div>
-    <p class="eyebrow">LEARN · LEAD · GROW</p>
-    <h1>Abdalla Ibrahim<br>School</h1>
-    <p class="muted-light">School management portal</p>
-  </section>
-
-  <section class="auth-panel">
+  <!-- LOGIN -->
+  <div id="authView" class="auth-view">
     <div class="auth-card">
-      <p class="eyebrow dark">SECURE SCHOOL LOGIN</p>
-      <h2 id="authTitle">Welcome back</h2>
-      <p id="authSubtitle" class="subheading">
-        Sign in to access your school dashboard.
-      </p>
+      <h1>Abdalla Ibrahim School</h1>
+      <p>School Management System</p>
 
       <form id="authForm">
-        <div id="nameField" class="field hidden">
-          <label for="fullName">Full name</label>
-          <input id="fullName" autocomplete="name" placeholder="Your full name">
-        </div>
+        <label>Email Address</label>
+        <input
+          type="email"
+          id="email"
+          placeholder="Enter admin email"
+          required
+        >
 
-        <div class="field">
-          <label for="email">Administrator email</label>
-          <input id="email" type="email" required autocomplete="username"
-                 placeholder="Enter administrator email">
-        </div>
+        <label>Password</label>
+        <input
+          type="password"
+          id="password"
+          placeholder="Enter password"
+          required
+        >
 
-        <div class="field">
-          <label for="password">Password</label>
-          <input id="password" type="password" required
-                 autocomplete="current-password" placeholder="Enter password">
-        </div>
-
-        <button id="authSubmit" class="primary-btn full" type="submit">
-          Sign in →
+        <button type="submit" id="authSubmit">
+          Login
         </button>
       </form>
 
-      <p id="switchText" class="auth-note">
-        New to the system?
-        <button id="switchAuth" class="text-btn" type="button">
-          Create an account
-        </button>
-      </p>
-
-      <p id="authMessage" class="message" role="status"></p>
+      <p id="authMessage"></p>
+      <div id="switchText"></div>
     </div>
-  </section>
-</div>
+  </div>
 
-<!-- SCHOOL DASHBOARD -->
-<div id="appView" class="app hidden">
+  <!-- MAIN APPLICATION -->
+  <div id="appView" class="app-view hidden">
 
-  <aside id="sidebar" class="sidebar">
-    <div class="side-brand">
-      <span class="brand-mark small">AI</span>
-      <div>
-        <strong>Abdalla Ibrahim</strong>
-        <small>School portal</small>
-      </div>
-    </div>
-
-    <div class="side-label">MENU</div>
-
-    <nav id="nav">
-      <button class="nav-link active" data-page="dashboard">Dashboard</button>
-      <button class="nav-link" data-page="students">Students</button>
-      <button class="nav-link" data-page="teachers">Teachers</button>
-      <button class="nav-link" data-page="classes">Classes</button>
-      <button class="nav-link" data-page="attendance">Attendance</button>
-      <button class="nav-link" data-page="marks">Exams & Marks</button>
-      <button class="nav-link" data-page="reports">Reports</button>
-    </nav>
-
-    <div class="sidebar-bottom">
-      <button id="signOut" class="logout-btn">↪ Sign out</button>
-    </div>
-  </aside>
-
-  <section class="main-area">
-    <header class="topbar">
-      <button id="menuToggle" class="menu-toggle">☰</button>
-
-      <div>
-        <p class="top-eyebrow">SCHOOL MANAGEMENT SYSTEM</p>
-        <strong id="pageHeading">Dashboard</strong>
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <h2>Abdalla Ibrahim</h2>
+        <p>School Management</p>
       </div>
 
-      <div class="top-user">
-        <div class="avatar" id="userInitials">AI</div>
+      <nav id="nav">
+        <button type="button" data-page="dashboard">Dashboard</button>
+        <button type="button" data-page="students">Students</button>
+        <button type="button" data-page="teachers">Teachers</button>
+        <button type="button" data-page="classes">Classes</button>
+        <button type="button" data-page="attendance">Attendance</button>
+        <button type="button" data-page="marks">Exam Marks</button>
+        <button type="button" data-page="reports">Reports</button>
+      </nav>
+
+      <button type="button" id="logoutBtn">Logout</button>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+      <header class="topbar">
         <div>
-          <strong id="userName"></strong>
-          <small id="userRole"></small>
+          <h2 id="pageHeading">Dashboard</h2>
+          <p>Welcome to Abdalla Ibrahim School</p>
         </div>
-      </div>
-    </header>
 
-    <main class="content">
-      <div id="notice" class="notice hidden"></div>
+        <div class="user-info">
+          <div id="userInitials">A</div>
+          <div>
+            <strong id="userName">Administrator</strong>
+            <p id="userRole">Admin</p>
+          </div>
+        </div>
+      </header>
 
-      <section id="page" class="page">
+      <div id="notice"></div>
+
+      <!-- IMPORTANT: Do not add class="page" to this outer section -->
+      <section id="page">
 
         <!-- DASHBOARD -->
         <div id="dashboardPage" class="page">
-          <h2>Welcome, <span id="welcomeName">Administrator</span></h2>
-          <p id="todayDate"></p>
+          <h2>School Dashboard</h2>
 
           <div class="stats-grid">
             <div class="stat-card">
-              <h3>Students</h3>
-              <strong id="statStudents">0</strong>
+              <h3>Total Students</h3>
+              <strong id="totalStudents">0</strong>
             </div>
+
             <div class="stat-card">
-              <h3>Teachers</h3>
-              <strong id="statTeachers">0</strong>
+              <h3>Total Teachers</h3>
+              <strong id="totalTeachers">0</strong>
             </div>
+
             <div class="stat-card">
-              <h3>Classes</h3>
-              <strong id="statClasses">0</strong>
-            </div>
-            <div class="stat-card">
-              <h3>Total records</h3>
-              <strong id="statRecords">0</strong>
+              <h3>Total Classes</h3>
+              <strong id="totalClasses">0</strong>
             </div>
           </div>
 
-          <h3>Recent students</h3>
+          <h3>Recent Students</h3>
           <div id="recentStudents"></div>
         </div>
 
         <!-- STUDENTS -->
         <div id="studentsPage" class="page hidden">
-          <h2>Students</h2>
-          <button id="addStudent" class="primary-btn">+ Add student</button>
-          <input id="studentSearch" placeholder="Search students">
-          <p id="studentCount">0 students</p>
-          <div id="studentsTable"></div>
+          <div class="section-heading">
+            <div>
+              <h2>Students Management</h2>
+              <p>Add, edit and manage students.</p>
+            </div>
+
+            <button type="button" id="addStudentBtn">
+              + Add Student
+            </button>
+          </div>
+
+          <input
+            type="search"
+            id="studentSearch"
+            placeholder="Search students..."
+          >
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Full Name</th>
+                  <th>Class</th>
+                  <th>Gender</th>
+                  <th>Guardian Phone</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTable"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- TEACHERS -->
         <div id="teachersPage" class="page hidden">
-          <h2>Teachers</h2>
-          <button id="addTeacher" class="primary-btn">+ Add teacher</button>
-          <input id="teacherSearch" placeholder="Search teachers">
-          <p id="teacherCount">0 teachers</p>
-          <div id="teachersTable"></div>
+          <div class="section-heading">
+            <div>
+              <h2>Teachers Management</h2>
+              <p>Manage school teachers.</p>
+            </div>
+
+            <button type="button" id="addTeacherBtn">
+              + Add Teacher
+            </button>
+          </div>
+
+          <input
+            type="search"
+            id="teacherSearch"
+            placeholder="Search teachers..."
+          >
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Full Name</th>
+                  <th>Subject</th>
+                  <th>Phone</th>
+                  <th>Email</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="teachersTable"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- CLASSES -->
         <div id="classesPage" class="page hidden">
-          <h2>Classes</h2>
-          <button id="addClass" class="primary-btn">+ Add class</button>
-          <input id="classSearch" placeholder="Search classes">
-          <p id="classCount">0 classes</p>
-          <div id="classesTable"></div>
+          <div class="section-heading">
+            <div>
+              <h2>Classes Management</h2>
+              <p>Manage school classes.</p>
+            </div>
+
+            <button type="button" id="addClassBtn">
+              + Add Class
+            </button>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Class Name</th>
+                  <th>Grade</th>
+                  <th>Section</th>
+                  <th>Room</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="classesTable"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- ATTENDANCE -->
         <div id="attendancePage" class="page hidden">
           <h2>Student Attendance</h2>
 
-          <div class="field">
-            <label for="attendanceClass">Select class</label>
-            <select id="attendanceClass"></select>
-          </div>
+          <div class="filter-area">
+            <label>Choose Class</label>
+            <select id="attendanceClass">
+              <option value="">Select class</option>
+            </select>
 
-          <div class="field">
-            <label for="attendanceDate">Attendance date</label>
-            <input id="attendanceDate" type="date">
+            <label>Date</label>
+            <input type="date" id="attendanceDate">
+
+            <button type="button" id="loadAttendance">
+              Load Students
+            </button>
           </div>
 
           <div id="attendanceList"></div>
-          <button id="saveAttendance" class="primary-btn">
-            Save attendance
+
+          <button type="button" id="saveAttendance">
+            Save Attendance
           </button>
         </div>
 
-        <!-- EXAMS AND MARKS -->
+        <!-- EXAM MARKS -->
         <div id="marksPage" class="page hidden">
-          <h2>Exams & Marks</h2>
+          <h2>Exam Marks</h2>
 
-          <div class="field">
-            <label for="marksClass">Select class</label>
-            <select id="marksClass"></select>
-          </div>
-
-          <div class="field">
-            <label for="marksSubject">Select subject</label>
-            <select id="marksSubject"></select>
-          </div>
-
-          <div class="field">
-            <label for="marksStage">Exam component</label>
-            <select id="marksStage">
-              <option value="first_monthly">First Monthly / 20</option>
-              <option value="midterm_exam">Midterm Exam / 80</option>
-              <option value="second_monthly">Second Monthly / 20</option>
-              <option value="final_exam">Final Exam / 80</option>
+          <div class="filter-area">
+            <label>Choose Class</label>
+            <select id="marksClass">
+              <option value="">Select class</option>
             </select>
-          </div>
 
-          <div class="field">
-            <label for="marksYear">Academic year</label>
-            <input id="marksYear" placeholder="e.g. 2026">
+            <label>Subject</label>
+            <select id="marksSubject">
+              <option value="">Select subject</option>
+              <option>Somali</option>
+              <option>Islamic</option>
+              <option>Arabic</option>
+              <option>English</option>
+              <option>Chemistry</option>
+              <option>Physics</option>
+              <option>Biology</option>
+              <option>Mathematics</option>
+              <option>Geography</option>
+              <option>History</option>
+              <option>ICT</option>
+            </select>
+
+            <label>Exam Stage</label>
+            <select id="marksStage">
+              <option value="first_monthly">First Monthly /20</option>
+              <option value="midterm_exam">Midterm Exam /80</option>
+              <option value="second_monthly">Second Monthly /20</option>
+              <option value="final_exam">Final Exam /80</option>
+            </select>
+
+            <label>Academic Year</label>
+            <input
+              type="text"
+              id="marksYear"
+              placeholder="Example: 2026"
+            >
+
+            <button type="button" id="loadMarks">
+              Load Students
+            </button>
           </div>
 
           <div id="marksList"></div>
-          <button id="saveMarks" class="primary-btn">Save marks</button>
+
+          <button type="button" id="saveMarks">
+            Save Marks
+          </button>
         </div>
 
         <!-- REPORTS -->
         <div id="reportsPage" class="page hidden">
-          <h2>Reports & Statistics</h2>
-
-          <div class="stats-grid">
-            <div class="stat-card">
-              <h3>Students</h3>
-              <strong id="reportStudents">0</strong>
-            </div>
-            <div class="stat-card">
-              <h3>Teachers</h3>
-              <strong id="reportTeachers">0</strong>
-            </div>
-            <div class="stat-card">
-              <h3>Classes</h3>
-              <strong id="reportClasses">0</strong>
-            </div>
-          </div>
-
-          <h3>Students by class</h3>
-          <div id="classReport"></div>
-          <button id="printReport" class="primary-btn">Print report</button>
+          <h2>School Reports</h2>
+          <div id="reportContent"></div>
         </div>
 
       </section>
     </main>
+  </div>
 
-    <footer class="footer">
-      © <span id="year"></span> Abdalla Ibrahim School
-    </footer>
-  </section>
-</div>
-
-<!-- ADD / EDIT RECORD MODAL -->
-<div id="recordModal" class="modal-backdrop hidden">
-  <section class="modal">
-    <div class="modal-head">
-      <div>
-        <p class="eyebrow dark">SCHOOL MANAGEMENT</p>
-        <h2 id="modalTitle">Create record</h2>
+  <!-- ADD / EDIT RECORD MODAL -->
+  <div id="recordModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Record</h2>
+        <button type="button" id="closeModal">×</button>
       </div>
-      <button id="closeModal" class="close-btn" type="button">×</button>
+
+      <form id="recordForm">
+        <div id="modalFields"></div>
+
+        <div class="modal-actions">
+          <button type="submit" id="saveRecordBtn">
+            Save Record
+          </button>
+
+          <button type="button" id="cancelModal">
+            Cancel
+          </button>
+        </div>
+      </form>
     </div>
+  </div>
 
-    <form id="recordForm">
-      <div id="modalFields" class="form-grid"></div>
-      <div class="modal-actions">
-        <button type="button" id="cancelModal" class="outline-btn">
-          Cancel
-        </button>
-        <button class="primary-btn" type="submit">Save</button>
-      </div>
-    </form>
-  </section>
-</div>
-
-<div id="toast" class="toast" role="status"></div>
-
-<script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
