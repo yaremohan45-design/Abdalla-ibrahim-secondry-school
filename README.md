@@ -28,8 +28,8 @@ A responsive school administration website with:
 ## Part 2 — Connect the website
 1. Open `app.js`.
 2. At the very top, replace:
-   - `PASTE_YOUR_SUPABASE_PROJECT_URL_HERE` with your Supabase Project URL.
-   - `PASTE_YOUR_SUPABASE_ANON_KEY_HERE` with your anon/publishable key.
+   - `https://jmwsqsrmhjtxunyywrun.supabase.co` with your Supabase Project URL.
+   - `sb_publishable_TBXHCRinBRWjAFHWtmqLyA_x1HMBB4p` with your anon/publishable key.
 3. Save the file.
 
 The anon/publishable key is intended for browser use. Your database is protected by the Row Level Security policies in `supabase-schema.sql`. Never put a service-role key in frontend code.
