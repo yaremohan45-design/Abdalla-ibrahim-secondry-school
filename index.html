@@ -48,6 +48,8 @@
         <button class="nav-link" data-page="students"><span>♙</span> Students</button>
         <button class="nav-link" data-page="teachers"><span>♧</span> Teachers</button>
         <button class="nav-link" data-page="classes"><span>▤</span> Classes</button>
+        <button class="nav-link" data-page="attendance"><span>✓</span> Attendance</button>
+        <button class="nav-link" data-page="marks"><span>✎</span> Exams & Marks</button>
         <button class="nav-link" data-page="reports"><span>▥</span> Reports & statistics</button>
       </nav>
       <div class="sidebar-bottom"><div class="help-box"><strong>Need help?</strong><p>Contact your system administrator for account support.</p></div><button id="signOut" class="logout-btn">↪ &nbsp; Sign out</button></div>
@@ -89,6 +91,15 @@
           <article class="panel"><div class="table-toolbar"><input id="classSearch" class="search-input" placeholder="Search classes…"><span id="classCount" class="count-label"></span></div><div id="classesTable" class="table-wrap"></div></article>
         </section>
 
+
+        <section id="attendancePage" class="page hidden">
+          <div class="page-title-row"><div><p class="eyebrow dark">DAILY REGISTER</p><h1>Attendance</h1><p class="subheading">Record each student's attendance by date.</p></div></div>
+          <article class="panel"><div class="form-grid"><div class="form-field"><label>Class</label><select id="attendanceClass" class="form-control"></select></div><div class="form-field"><label>Date</label><input id="attendanceDate" class="form-control" type="date"></div></div><div id="attendanceList" class="table-wrap" style="margin-top:18px"></div><button class="primary-btn" id="saveAttendance" style="margin-top:16px">Save attendance</button></article>
+        </section>
+        <section id="marksPage" class="page hidden">
+          <div class="page-title-row"><div><p class="eyebrow dark">ACADEMIC PERFORMANCE</p><h1>Exams & Marks</h1><p class="subheading">Enter marks for each subject and exam stage.</p></div></div>
+          <article class="panel"><div class="form-grid"><div class="form-field"><label>Class</label><select id="marksClass" class="form-control"></select></div><div class="form-field"><label>Academic year</label><input id="marksYear" class="form-control" placeholder="2026" value="2026"></div><div class="form-field"><label>Exam stage</label><select id="marksStage" class="form-control"><option value="first_monthly">First Monthly (out of 20)</option><option value="midterm_exam">Midterm exam component (out of 80)</option><option value="second_monthly">Second Monthly (out of 20)</option><option value="final_exam">Final exam component (out of 80)</option></select></div><div class="form-field"><label>Subject</label><select id="marksSubject" class="form-control"></select></div></div><div id="marksList" class="table-wrap" style="margin-top:18px"></div><button class="primary-btn" id="saveMarks" style="margin-top:16px">Save marks</button><p class="report-footnote">Midterm total = First Monthly (20) + Midterm exam (80). Final total = Second Monthly (20) + Final exam (80).</p></article>
+        </section>
         <section id="reportsPage" class="page hidden">
           <div class="page-title-row"><div><p class="eyebrow dark">SCHOOL INSIGHTS</p><h1>Reports & statistics</h1><p class="subheading">A live summary of the records in your system.</p></div><button class="outline-btn" id="printReport">⤓ Print report</button></div>
           <div class="stat-grid report-stats"><article class="stat-card"><p>Total students</p><strong id="reportStudents">—</strong><small>All registered students</small></article><article class="stat-card"><p>Total teachers</p><strong id="reportTeachers">—</strong><small>All registered teachers</small></article><article class="stat-card"><p>Total classes</p><strong id="reportClasses">—</strong><small>All created classes</small></article></div>
