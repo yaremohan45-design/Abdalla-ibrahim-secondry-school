@@ -1,679 +1,602 @@
 
-// ==========================================
 // ABDALLA IBRAHIM SCHOOL
-// School Management System
-// ==========================================
-
-// SUPABASE CONNECTION
+// Supabase connection
 const SUPABASE_URL = "https://jmwsqsrmhjtxunyywrun.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_TBXHCRinBRWjAFHWtmqLyA_x1HMBB4p";
+const SUPABASE_KEY = "sb_publishable_TBXHCRinBRWjAFHWtmqLyA_x1HMBB4p";
 
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = id => document.getElementById(id);
 
-let sessionUser = null;
-let profile = null;
-let records = {
-  students: [],
-  teachers: [],
-  classes: []
-};
+let currentUser = null;
+let currentProfile = null;
+let students = [];
+let teachers = [];
+let classes = [];
+let editingRecord = null;
+let editingTable = null;
+let attendanceStudents = [];
+let marksStudents = [];
 
-let editing = null;
-let currentPage = "dashboard";
-
-const SUBJECTS = [
-  "Somali", "Islamic", "Arabic", "English",
-  "Chemistry", "Physics", "Biology",
-  "Mathematics", "Geography", "History", "ICT"
+const subjects = [
+  "Somali", "Islamic", "Arabic", "English", "Chemistry",
+  "Physics", "Biology", "Mathematics", "Geography", "History", "ICT"
 ];
 
-// ==========================================
-// GENERAL FUNCTIONS
-// ==========================================
-
-function safe(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[c]);
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
 }
 
-function initials(name = "") {
-  return name.trim().split(/\s+/)
-    .slice(0, 2)
-    .map(x => x[0] || "")
-    .join("")
-    .toUpperCase() || "AI";
+function showNotice(message, type = "success") {
+  const notice = $("notice");
+  notice.textContent = message;
+  notice.className = "notice " + type;
+  notice.classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => notice.classList.add("hidden"), 5000);
 }
 
-function dateLabel(value) {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString();
-}
-
-function toast(message) {
-  const el = $("toast");
-  el.textContent = message;
-  el.classList.add("show");
-  setTimeout(() => el.classList.remove("show"), 3000);
-}
-
-function showAuthMessage(message, isError = true) {
+function setMessage(message) {
   $("authMessage").textContent = message;
-  $("authMessage").style.color =
-    isError ? "#b13b35" : "#247858";
 }
 
-// ==========================================
-// ADMIN LOGIN
-// ==========================================
-
-async function loadProfile() {
-  const { data, error } = await db
-    .from("profiles")
-    .select("*")
-    .eq("id", sessionUser.id)
-    .single();
-
-  if (error) throw error;
-
-  if (data.role !== "admin") {
-    throw new Error("This account is not an administrator.");
-  }
-
-  profile = data;
+function today() {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 10);
 }
 
-async function authSubmit(event) {
-  event.preventDefault();
-
-  const email = $("email").value.trim();
-  const password = $("password").value;
-
-  if (!email || !password) {
-    showAuthMessage("Enter your email and password.");
-    return;
-  }
-
-  const button = $("authSubmit");
-  button.disabled = true;
-  button.textContent = "Signing in...";
-
-  try {
-    const { data, error } = await db.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if (error) throw error;
-
-    sessionUser = data.user;
-
-    await loadProfile();
-    showApp();
-
-  } catch (error) {
-    showAuthMessage(error.message);
-    if (sessionUser) {
-      await db.auth.signOut();
-      sessionUser = null;
-      profile = null;
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = "Sign in →";
-  }
-}
-
-// ==========================================
-// SHOW AND HIDE SCREENS
-// ==========================================
-
-function showAuth() {
-  $("appView").classList.add("hidden");
+function showLogin() {
   $("authView").classList.remove("hidden");
+  $("appView").classList.add("hidden");
 }
 
 function showApp() {
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
+}
 
-  const name = profile?.full_name || sessionUser?.email || "Administrator";
+async function login(event) {
+  event.preventDefault();
+
+  const button = $("authSubmit");
+  button.disabled = true;
+  button.textContent = "Signing in...";
+  setMessage("");
+
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  button.disabled = false;
+  button.textContent = "Sign in";
+
+  if (error) {
+    setMessage(error.message);
+    return;
+  }
+
+  currentUser = data.user;
+  await loadProfile();
+}
+
+async function loadProfile() {
+  const { data, error } = await db
+    .from("profiles")
+    .select("*")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+
+  if (error) {
+    showLogin();
+    setMessage("Could not load your profile: " + error.message);
+    await db.auth.signOut();
+    return;
+  }
+
+  if (!data || data.role !== "admin") {
+    showLogin();
+    setMessage("This account does not have administrator access.");
+    await db.auth.signOut();
+    return;
+  }
+
+  currentProfile = data;
+  const name = data.full_name || currentUser.email || "Administrator";
 
   $("userName").textContent = name;
   $("welcomeName").textContent = name.split(" ")[0];
-  $("userInitials").textContent = initials(name);
   $("userRole").textContent = "Administrator";
-  $("todayDate").textContent = new Date().toDateString();
-  $("year").textContent = new Date().getFullYear();
+  $("userInitials").textContent = name.charAt(0).toUpperCase();
 
+  $("yearNow").textContent = new Date().getFullYear();
+  $("attendanceDate").value = today();
+  $("marksYear").value = String(new Date().getFullYear());
+
+  showApp();
+  await loadAll();
   go("dashboard");
-  loadAll();
 }
 
-function go(page) {
-  currentPage = page;
+async function logout() {
+  await db.auth.signOut();
+  currentUser = null;
+  currentProfile = null;
+  showLogin();
+}
 
-  document.querySelectorAll(".page").forEach(el => {
-    el.classList.add("hidden");
+async function loadAll() {
+  const results = await Promise.all([
+    db.from("students").select("*").order("created_at", { ascending: false }),
+    db.from("teachers").select("*").order("created_at", { ascending: false }),
+    db.from("classes").select("*").order("name")
+  ]);
+
+  const [studentResult, teacherResult, classResult] = results;
+
+  if (studentResult.error || teacherResult.error || classResult.error) {
+    const error = studentResult.error || teacherResult.error || classResult.error;
+    showNotice("Could not load school records: " + error.message, "error");
+    return;
+  }
+
+  students = studentResult.data || [];
+  teachers = teacherResult.data || [];
+  classes = classResult.data || [];
+
+  renderAll();
+}
+
+function renderAll() {
+  $("totalStudents").textContent = students.length;
+  $("totalTeachers").textContent = teachers.length;
+  $("totalClasses").textContent = classes.length;
+
+  $("reportStudents").textContent = students.length;
+  $("reportTeachers").textContent = teachers.length;
+  $("reportClasses").textContent = classes.length;
+
+  renderStudents();
+  renderTeachers();
+  renderClasses();
+  renderRecentStudents();
+  renderClassSelectors();
+  renderReport();
+  loadPresentCount();
+}
+
+function renderStudents(search = "") {
+  const term = search.toLowerCase();
+
+  const filtered = students.filter(student =>
+    [student.full_name, student.student_code, student.class_name]
+      .some(value => String(value || "").toLowerCase().includes(term))
+  );
+
+  $("studentsTable").innerHTML = filtered.length
+    ? filtered.map(student => `
+      <tr>
+        <td>${escapeHTML(student.student_code)}</td>
+        <td>${escapeHTML(student.full_name)}</td>
+        <td>${escapeHTML(student.class_name)}</td>
+        <td>${escapeHTML(student.gender)}</td>
+        <td>${escapeHTML(student.date_of_birth || "-")}</td>
+        <td>${escapeHTML(student.guardian_phone || "-")}</td>
+        <td>
+          <button class="action-btn edit-btn" data-edit="students" data-id="${escapeHTML(student.id)}">Edit</button>
+          <button class="action-btn delete-btn" data-delete="students" data-id="${escapeHTML(student.id)}">Delete</button>
+        </td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="7" class="empty-row">No students found. Press Add Student to register one.</td></tr>`;
+}
+
+function renderTeachers(search = "") {
+  const term = search.toLowerCase();
+
+  const filtered = teachers.filter(teacher =>
+    [teacher.full_name, teacher.subject, teacher.email, teacher.phone]
+      .some(value => String(value || "").toLowerCase().includes(term))
+  );
+
+  $("teachersTable").innerHTML = filtered.length
+    ? filtered.map(teacher => `
+      <tr>
+        <td>${escapeHTML(teacher.full_name)}</td>
+        <td>${escapeHTML(teacher.subject)}</td>
+        <td>${escapeHTML(teacher.phone || "-")}</td>
+        <td>${escapeHTML(teacher.email || "-")}</td>
+        <td>
+          <button class="action-btn edit-btn" data-edit="teachers" data-id="${escapeHTML(teacher.id)}">Edit</button>
+          <button class="action-btn delete-btn" data-delete="teachers" data-id="${escapeHTML(teacher.id)}">Delete</button>
+        </td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="5" class="empty-row">No teachers found.</td></tr>`;
+}
+
+function renderClasses() {
+  $("classesTable").innerHTML = classes.length
+    ? classes.map(item => `
+      <tr>
+        <td>${escapeHTML(item.name)}</td>
+        <td>${escapeHTML(item.grade || "-")}</td>
+        <td>${escapeHTML(item.section || "-")}</td>
+        <td>${escapeHTML(item.room || "-")}</td>
+        <td>
+          <button class="action-btn edit-btn" data-edit="classes" data-id="${escapeHTML(item.id)}">Edit</button>
+          <button class="action-btn delete-btn" data-delete="classes" data-id="${escapeHTML(item.id)}">Delete</button>
+        </td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="5" class="empty-row">No classes found. Add a class first.</td></tr>`;
+}
+
+function renderRecentStudents() {
+  const recent = students.slice(0, 5);
+
+  $("recentStudents").innerHTML = recent.length
+    ? recent.map(student => `
+      <tr>
+        <td>${escapeHTML(student.student_code)}</td>
+        <td>${escapeHTML(student.full_name)}</td>
+        <td>${escapeHTML(student.class_name)}</td>
+        <td>${escapeHTML(student.gender)}</td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="4" class="empty-row">No student registrations yet.</td></tr>`;
+}
+
+function renderClassSelectors() {
+  const options = `<option value="">Select class</option>` +
+    classes.map(item =>
+      `<option value="${escapeHTML(item.name)}">${escapeHTML(item.name)}</option>`
+    ).join("");
+
+  $("attendanceClass").innerHTML = options;
+  $("marksClass").innerHTML = options;
+}
+
+function renderReport() {
+  const counts = {};
+
+  students.forEach(student => {
+    const name = student.class_name || "Unassigned";
+    counts[name] = (counts[name] || 0) + 1;
   });
 
-  const target = $(page + "Page");
+  const entries = Object.entries(counts);
+
+  $("reportContent").innerHTML = entries.length
+    ? entries.map(([name, count]) => `
+      <div class="report-row">
+        <strong>${escapeHTML(name)}</strong>
+        <span>${count} students</span>
+      </div>
+    `).join("")
+    : `<p>No student records available.</p>`;
+}
+
+async function loadPresentCount() {
+  const { data, error } = await db
+    .from("attendance_records")
+    .select("id")
+    .eq("attendance_date", today())
+    .eq("status", "Present");
+
+  if (!error) $("presentToday").textContent = (data || []).length;
+}
+
+function go(pageName) {
+  document.querySelectorAll("#page > .page").forEach(element => {
+    element.classList.add("hidden");
+  });
+
+  const target = $(pageName + "Page");
   if (target) target.classList.remove("hidden");
 
   document.querySelectorAll(".nav-link").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
+    button.classList.toggle("active", button.dataset.page === pageName);
   });
 
-  $("pageHeading").textContent = {
+  const titles = {
     dashboard: "Dashboard",
     students: "Students",
     teachers: "Teachers",
     classes: "Classes",
     attendance: "Attendance",
-    marks: "Exams & Marks",
-    reports: "Reports & Statistics"
-  }[page] || "Dashboard";
+    marks: "Exam Marks",
+    reports: "Reports"
+  };
 
+  $("pageHeading").textContent = titles[pageName] || "Dashboard";
   $("sidebar").classList.remove("open");
 }
 
-// ==========================================
-// LOAD SCHOOL RECORDS
-// ==========================================
+function field(label, name, type = "text", value = "", required = true, options = null, full = false) {
+  const fieldClass = full ? "form-field full" : "form-field";
+  let control = "";
 
-async function loadAll() {
-  try {
-    const [s, t, c] = await Promise.all([
-      db.from("students").select("*").order("created_at", { ascending: false }),
-      db.from("teachers").select("*").order("created_at", { ascending: false }),
-      db.from("classes").select("*").order("name")
-    ]);
-
-    if (s.error) throw s.error;
-    if (t.error) throw t.error;
-    if (c.error) throw c.error;
-
-    records.students = s.data || [];
-    records.teachers = t.data || [];
-    records.classes = c.data || [];
-
-    renderAll();
-
-  } catch (error) {
-    $("notice").textContent =
-      "Could not load school records: " + error.message;
-    $("notice").classList.remove("hidden");
-  }
-}
-
-function renderAll() {
-  $("statStudents").textContent = records.students.length;
-  $("statTeachers").textContent = records.teachers.length;
-  $("statClasses").textContent = records.classes.length;
-
-  $("statRecords").textContent =
-    records.students.length +
-    records.teachers.length +
-    records.classes.length;
-
-  $("reportStudents").textContent = records.students.length;
-  $("reportTeachers").textContent = records.teachers.length;
-  $("reportClasses").textContent = records.classes.length;
-
-  renderStudents();
-  renderTeachers();
-  renderClasses();
-  renderRecent();
-  renderReport();
-  fillAcademicSelectors();
-}
-
-// ==========================================
-// TABLE FUNCTIONS
-// ==========================================
-
-function tableMarkup(headers, rows) {
-  return `<table class="data-table">
-    <thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-}
-
-function emptyRow(columns, message) {
-  return `<tr><td colspan="${columns}" class="empty-state">${message}</td></tr>`;
-}
-
-function actionButtons(type, id) {
-  return `<div class="row-actions">
-    <button class="icon-btn" data-edit="${type}" data-id="${id}">Edit</button>
-    <button class="icon-btn delete" data-delete="${type}" data-id="${id}">Delete</button>
-  </div>`;
-}
-
-// ==========================================
-// STUDENTS
-// ==========================================
-
-function renderStudents() {
-  const q = $("studentSearch").value.toLowerCase();
-
-  const list = records.students.filter(s =>
-    [s.full_name, s.student_code, s.class_name]
-      .join(" ").toLowerCase().includes(q)
-  );
-
-  $("studentCount").textContent = `${list.length} students`;
-
-  const rows = list.map(s => `
-    <tr>
-      <td>${safe(s.full_name)}</td>
-      <td>${safe(s.student_code)}</td>
-      <td>${safe(s.class_name)}</td>
-      <td>${safe(s.gender)}</td>
-      <td>${dateLabel(s.created_at)}</td>
-      <td>${actionButtons("students", s.id)}</td>
-    </tr>
-  `).join("") || emptyRow(6, "No students found.");
-
-  $("studentsTable").innerHTML = tableMarkup(
-    ["Student", "Student ID", "Class", "Gender", "Registered", "Actions"],
-    rows
-  );
-}
-
-// ==========================================
-// TEACHERS
-// ==========================================
-
-function renderTeachers() {
-  const q = $("teacherSearch").value.toLowerCase();
-
-  const list = records.teachers.filter(t =>
-    [t.full_name, t.subject, t.email]
-      .join(" ").toLowerCase().includes(q)
-  );
-
-  $("teacherCount").textContent = `${list.length} teachers`;
-
-  const rows = list.map(t => `
-    <tr>
-      <td>${safe(t.full_name)}</td>
-      <td>${safe(t.subject)}</td>
-      <td>${safe(t.phone)}</td>
-      <td>${safe(t.email)}</td>
-      <td>${actionButtons("teachers", t.id)}</td>
-    </tr>
-  `).join("") || emptyRow(5, "No teachers found.");
-
-  $("teachersTable").innerHTML = tableMarkup(
-    ["Teacher", "Subject", "Phone", "Email", "Actions"],
-    rows
-  );
-}
-
-// ==========================================
-// CLASSES
-// ==========================================
-
-function renderClasses() {
-  const q = $("classSearch").value.toLowerCase();
-
-  const list = records.classes.filter(c =>
-    [c.name, c.grade, c.section, c.room]
-      .join(" ").toLowerCase().includes(q)
-  );
-
-  $("classCount").textContent = `${list.length} classes`;
-
-  const rows = list.map(c => `
-    <tr>
-      <td>${safe(c.name)}</td>
-      <td>${safe(c.grade)}</td>
-      <td>${safe(c.section)}</td>
-      <td>${safe(c.room)}</td>
-      <td>${actionButtons("classes", c.id)}</td>
-    </tr>
-  `).join("") || emptyRow(5, "No classes found.");
-
-  $("classesTable").innerHTML = tableMarkup(
-    ["Class name", "Grade", "Section", "Room", "Actions"],
-    rows
-  );
-}
-
-// ==========================================
-// DASHBOARD AND REPORTS
-// ==========================================
-
-function renderRecent() {
-  const list = records.students.slice(0, 5);
-
-  const rows = list.map(s => `
-    <tr>
-      <td>${safe(s.full_name)}</td>
-      <td>${safe(s.class_name)}</td>
-      <td>${dateLabel(s.created_at)}</td>
-    </tr>
-  `).join("") || emptyRow(3, "No students registered yet.");
-
-  $("recentStudents").innerHTML = tableMarkup(
-    ["Student", "Class", "Added"],
-    rows
-  );
-}
-
-function renderReport() {
-  const counts = records.classes.map(c => ({
-    name: c.name,
-    count: records.students.filter(s => s.class_name === c.name).length
-  }));
-
-  const max = Math.max(1, ...counts.map(x => x.count));
-
-  $("classReport").innerHTML = counts.length
-    ? counts.map(x => `
-      <div class="bar-row">
-        <span>${safe(x.name)}</span>
-        <div class="bar-track">
-          <div class="bar-fill" style="width:${x.count / max * 100}%"></div>
-        </div>
-        <strong>${x.count}</strong>
-      </div>
-    `).join("")
-    : "<p>No classes available.</p>";
-}
-
-// ==========================================
-// ADD AND EDIT RECORDS
-// ==========================================
-
-function field(label, key, placeholder = "", type = "text", options = null) {
-  let input;
-
-  if (options) {
-    input = `<select name="${key}" class="form-control">
-      <option value="">Select ${label}</option>
-      ${options.map(o => `<option value="${safe(o)}">${safe(o)}</option>`).join("")}
+  if (type === "select") {
+    control = `<select name="${name}" ${required ? "required" : ""}>
+      <option value="">Choose ${label}</option>
+      ${options.map(option => `
+        <option value="${escapeHTML(option)}" ${String(value) === String(option) ? "selected" : ""}>${escapeHTML(option)}</option>
+      `).join("")}
     </select>`;
   } else {
-    input = `<input name="${key}" type="${type}" class="form-control" placeholder="${safe(placeholder)}">`;
+    control = `<input name="${name}" type="${type}" value="${escapeHTML(value)}"
+      ${required ? "required" : ""} ${type === "number" ? 'min="0"' : ""}>`;
   }
 
-  return `<div class="form-field">
-    <label>${label}</label>${input}
-  </div>`;
+  return `<div class="${fieldClass}"><label>${label}${required ? " *" : ""}</label>${control}</div>`;
 }
 
-function openModal(type, record = null) {
-  editing = record ? { type, id: record.id } : null;
+function openModal(table, record = null) {
+  editingTable = table;
+  editingRecord = record;
 
-  const titles = {
-    students: "Student",
-    teachers: "Teacher",
-    classes: "Class"
-  };
-
-  $("modalTitle").textContent =
-    (record ? "Edit " : "Add ") + titles[type];
+  const isEdit = Boolean(record);
+  $("modalTitle").textContent = (isEdit ? "Edit " : "Add ") +
+    (table === "students" ? "Student" : table === "teachers" ? "Teacher" : "Class");
 
   let html = "";
 
-  if (type === "students") {
-    html =
-      field("Full name", "full_name", "Student full name") +
-      field("Student ID", "student_code", "e.g. AIS-001") +
-      field("Class", "class_name", "", "text", records.classes.map(c => c.name)) +
-      field("Gender", "gender", "", "text", ["Male", "Female"]) +
-      field("Date of birth", "date_of_birth", "", "date") +
-      field("Guardian phone", "guardian_phone", "Phone number");
+  if (table === "students") {
+    const classNames = classes.map(item => item.name);
+
+    html += field("Student ID", "student_code", "text", record?.student_code || "");
+    html += field("Full Name", "full_name", "text", record?.full_name || "");
+    html += field("Class", "class_name", "select", record?.class_name || "", true, classNames);
+    html += field("Gender", "gender", "select", record?.gender || "", true, ["Male", "Female"]);
+    html += field("Date of Birth", "date_of_birth", "date", record?.date_of_birth || "", false);
+    html += field("Guardian Phone", "guardian_phone", "tel", record?.guardian_phone || "", false);
   }
 
-  if (type === "teachers") {
-    html =
-      field("Full name", "full_name", "Teacher name") +
-      field("Subject", "subject", "Subject") +
-      field("Phone", "phone", "Phone number") +
-      field("Email", "email", "Email address", "email");
+  if (table === "teachers") {
+    html += field("Full Name", "full_name", "text", record?.full_name || "");
+    html += field("Subject", "subject", "select", record?.subject || "", true, subjects);
+    html += field("Phone", "phone", "tel", record?.phone || "", false);
+    html += field("Email", "email", "email", record?.email || "", false);
   }
 
-  if (type === "classes") {
-    html =
-      field("Class name", "name", "e.g. F1") +
-      field("Grade", "grade", "Grade") +
-      field("Section", "section", "Section") +
-      field("Room", "room", "Room");
+  if (table === "classes") {
+    html += field("Class Name", "name", "text", record?.name || "");
+    html += field("Grade", "grade", "text", record?.grade || "");
+    html += field("Section", "section", "text", record?.section || "", false);
+    html += field("Room", "room", "text", record?.room || "", false);
+  }
+
+  if (table === "students" && !classes.length) {
+    showNotice("Please add a class before registering a student.", "error");
+    return;
   }
 
   $("modalFields").innerHTML = html;
-
-  const form = $("recordForm");
-  form.dataset.type = type;
-
-  if (record) {
-    form.querySelectorAll("[name]").forEach(input => {
-      if (record[input.name] != null) {
-        input.value = record[input.name];
-      }
-    });
-  }
-
   $("recordModal").classList.remove("hidden");
 }
 
 function closeModal() {
   $("recordModal").classList.add("hidden");
   $("recordForm").reset();
-  editing = null;
+  editingRecord = null;
+  editingTable = null;
 }
 
 async function saveRecord(event) {
   event.preventDefault();
 
-  const form = event.currentTarget;
-  const type = form.dataset.type;
-  const payload = Object.fromEntries(new FormData(form).entries());
+  const button = $("saveRecordBtn");
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  const formData = new FormData($("recordForm"));
+  const payload = Object.fromEntries(formData.entries());
 
   Object.keys(payload).forEach(key => {
     if (payload[key] === "") payload[key] = null;
   });
 
-  try {
-    let result;
+  let result;
 
-    if (editing) {
-      result = await db.from(type)
-        .update(payload)
-        .eq("id", editing.id);
-    } else {
-      result = await db.from(type).insert(payload);
-    }
-
-    if (result.error) throw result.error;
-
-    closeModal();
-    toast("Record saved successfully.");
-    await loadAll();
-
-  } catch (error) {
-    toast("Could not save: " + error.message);
+  if (editingRecord) {
+    result = await db.from(editingTable)
+      .update(payload)
+      .eq("id", editingRecord.id);
+  } else {
+    result = await db.from(editingTable).insert(payload);
   }
-}
 
-async function deleteRecord(type, id) {
-  if (!confirm("Delete this record permanently?")) return;
+  button.disabled = false;
+  button.textContent = "Save Record";
 
-  const { error } = await db.from(type).delete().eq("id", id);
-
-  if (error) {
-    toast("Delete failed: " + error.message);
+  if (result.error) {
+    showNotice("Could not save record: " + result.error.message, "error");
     return;
   }
 
-  toast("Record deleted.");
-  loadAll();
+  closeModal();
+  await loadAll();
+  showNotice(editingRecord ? "Record updated successfully." : "Record added successfully.");
 }
 
-// ==========================================
-// ATTENDANCE
-// ==========================================
+async function deleteRecord(table, id) {
+  if (!confirm("Are you sure you want to delete this record?")) return;
 
-function fillAcademicSelectors() {
-  const options = records.classes.map(c =>
-    `<option value="${safe(c.name)}">${safe(c.name)}</option>`
-  ).join("");
+  const { error } = await db.from(table).delete().eq("id", id);
 
-  $("attendanceClass").innerHTML =
-    options || '<option value="">Add classes first</option>';
-
-  $("marksClass").innerHTML =
-    options || '<option value="">Add classes first</option>';
-
-  $("marksSubject").innerHTML = SUBJECTS.map(s =>
-    `<option value="${safe(s)}">${safe(s)}</option>`
-  ).join("");
-
-  if (!$("attendanceDate").value) {
-    $("attendanceDate").value = new Date().toISOString().slice(0, 10);
+  if (error) {
+    showNotice("Could not delete record: " + error.message, "error");
+    return;
   }
 
-  renderAttendanceList();
-  renderMarksList();
+  await loadAll();
+  showNotice("Record deleted successfully.");
 }
 
-function renderAttendanceList() {
-  const cls = $("attendanceClass").value;
+async function loadAttendance() {
+  const className = $("attendanceClass").value;
+  const date = $("attendanceDate").value;
 
-  const list = records.students.filter(s => s.class_name === cls);
+  if (!className || !date) {
+    showNotice("Please choose a class and date.", "error");
+    return;
+  }
 
-  const rows = list.map(s => `
-    <tr>
-      <td>${safe(s.full_name)}</td>
-      <td>${safe(s.student_code)}</td>
-      <td>
-        <select class="form-control attendance-status" data-student="${s.id}">
-          <option>Present</option>
-          <option>Absent</option>
-          <option>Late</option>
-          <option>Excused</option>
-        </select>
-      </td>
-    </tr>
+  attendanceStudents = students.filter(student => student.class_name === className);
+
+  if (!attendanceStudents.length) {
+    $("attendanceList").innerHTML = "<p>No students in this class.</p>";
+    $("saveAttendance").classList.add("hidden");
+    return;
+  }
+
+  const ids = attendanceStudents.map(student => student.id);
+
+  const { data, error } = await db.from("attendance_records")
+    .select("*")
+    .in("student_id", ids)
+    .eq("attendance_date", date);
+
+  if (error) {
+    showNotice("Could not load attendance: " + error.message, "error");
+    return;
+  }
+
+  const existing = {};
+  (data || []).forEach(item => existing[item.student_id] = item.status);
+
+  $("attendanceList").innerHTML = attendanceStudents.map(student => `
+    <div class="attendance-row">
+      <div><strong>${escapeHTML(student.full_name)}</strong><br><small>${escapeHTML(student.student_code)}</small></div>
+      <select data-attendance-id="${escapeHTML(student.id)}">
+        ${["Present", "Absent", "Late", "Excused"].map(status =>
+          `<option ${((existing[student.id] || "Present") === status) ? "selected" : ""}>${status}</option>`
+        ).join("")}
+      </select>
+    </div>
   `).join("");
 
-  $("attendanceList").innerHTML = list.length
-    ? tableMarkup(["Student", "Student ID", "Status"], rows)
-    : "<p>No students in this class.</p>";
+  $("saveAttendance").classList.remove("hidden");
 }
 
 async function saveAttendance() {
   const date = $("attendanceDate").value;
 
-  if (!date) {
-    toast("Choose an attendance date.");
-    return;
-  }
-
-  const rows = [...document.querySelectorAll(".attendance-status")];
-
-  if (!rows.length) {
-    toast("There are no students to save.");
-    return;
-  }
-
-  const payload = rows.map(el => ({
-    student_id: el.dataset.student,
+  const records = [...document.querySelectorAll("[data-attendance-id]")].map(select => ({
+    student_id: select.dataset.attendanceId,
     attendance_date: date,
-    status: el.value
+    status: select.value
   }));
 
-  const { error } = await db
-    .from("attendance_records")
-    .upsert(payload, { onConflict: "student_id,attendance_date" });
-
-  if (error) {
-    toast("Attendance error: " + error.message);
+  if (!records.length) {
+    showNotice("Load students before saving attendance.", "error");
     return;
   }
 
-  toast("Attendance saved successfully.");
+  const { error } = await db.from("attendance_records").upsert(records, {
+    onConflict: "student_id,attendance_date"
+  });
+
+  if (error) {
+    showNotice("Could not save attendance: " + error.message, "error");
+    return;
+  }
+
+  await loadPresentCount();
+  showNotice("Attendance saved successfully.");
 }
 
-// ==========================================
-// EXAMS AND MARKS
-// ==========================================
+async function loadMarks() {
+  const className = $("marksClass").value;
+  const subject = $("marksSubject").value;
+  const year = $("marksYear").value.trim();
 
-function renderMarksList() {
-  const cls = $("marksClass").value;
+  if (!className || !subject || !year) {
+    showNotice("Choose a class, subject and academic year.", "error");
+    return;
+  }
+
+  marksStudents = students.filter(student => student.class_name === className);
+
+  if (!marksStudents.length) {
+    $("marksList").innerHTML = "<p>No students in this class.</p>";
+    $("saveMarks").classList.add("hidden");
+    return;
+  }
+
+  const ids = marksStudents.map(student => student.id);
+
+  const { data, error } = await db.from("exam_marks")
+    .select("*")
+    .in("student_id", ids)
+    .eq("subject", subject)
+    .eq("academic_year", year);
+
+  if (error) {
+    showNotice("Could not load marks: " + error.message, "error");
+    return;
+  }
+
   const stage = $("marksStage").value;
+  const existing = {};
+  (data || []).forEach(item => existing[item.student_id] = item);
 
-  const max = ["first_monthly", "second_monthly"].includes(stage)
-    ? 20 : 80;
+  const max = stage.includes("monthly") ? 20 : 80;
 
-  const list = records.students.filter(s => s.class_name === cls);
+  $("marksList").innerHTML = marksStudents.map(student => {
+    const mark = existing[student.id]?.[stage];
+    return `
+      <div class="marks-row">
+        <div><strong>${escapeHTML(student.full_name)}</strong><br><small>${escapeHTML(student.student_code)}</small></div>
+        <input type="number" min="0" max="${max}" step="0.5"
+          placeholder="Out of ${max}" value="${mark ?? ""}"
+          data-mark-id="${escapeHTML(student.id)}">
+      </div>
+    `;
+  }).join("");
 
-  const rows = list.map(s => `
-    <tr>
-      <td>${safe(s.full_name)}</td>
-      <td>${safe(s.student_code)}</td>
-      <td>
-        <input class="form-control mark-input"
-          data-student="${s.id}"
-          type="number" min="0" max="${max}" step="0.5"
-          placeholder="0-${max}">
-      </td>
-    </tr>
-  `).join("");
-
-  $("marksList").innerHTML = list.length
-    ? tableMarkup(["Student", "Student ID", `Mark / ${max}`], rows)
-    : "<p>No students in this class.</p>";
+  $("saveMarks").classList.remove("hidden");
 }
 
 async function saveMarks() {
+  const subject = $("marksSubject").value;
   const year = $("marksYear").value.trim();
   const stage = $("marksStage").value;
-  const subject = $("marksSubject").value;
+  const max = stage.includes("monthly") ? 20 : 80;
 
-  if (!year) {
-    toast("Enter the academic year.");
-    return;
-  }
-
-  const max = ["first_monthly", "second_monthly"].includes(stage)
-    ? 20 : 80;
-
-  const inputs = [...document.querySelectorAll(".mark-input")];
+  const inputs = [...document.querySelectorAll("[data-mark-id]")];
 
   if (!inputs.length) {
-    toast("There are no students to save.");
+    showNotice("Load students before saving marks.", "error");
     return;
   }
 
-  for (const el of inputs) {
-    if (el.value === "") continue;
+  const invalid = inputs.find(input =>
+    input.value !== "" &&
+    (!Number.isFinite(Number(input.value)) ||
+      Number(input.value) < 0 ||
+      Number(input.value) > max)
+  );
 
-    const mark = Number(el.value);
+  if (invalid) {
+    showNotice("Marks must be between 0 and " + max + ".", "error");
+    return;
+  }
 
-    if (!Number.isFinite(mark) || mark < 0 || mark > max) {
-      toast(`Marks must be between 0 and ${max}.`);
-      return;
-    }
+  for (const input of inputs) {
+    if (input.value === "") continue;
 
-    const studentId = el.dataset.student;
+    const studentId = input.dataset.markId;
+    const value = Number(input.value);
 
-    const { data: old, error: findError } = await db
+    const { data: oldRecord, error: findError } = await db
       .from("exam_marks")
       .select("*")
       .eq("student_id", studentId)
@@ -682,7 +605,7 @@ async function saveMarks() {
       .maybeSingle();
 
     if (findError) {
-      toast(findError.message);
+      showNotice("Could not check existing marks: " + findError.message, "error");
       return;
     }
 
@@ -690,119 +613,97 @@ async function saveMarks() {
       student_id: studentId,
       subject,
       academic_year: year,
-      first_monthly: old?.first_monthly ?? null,
-      midterm_exam: old?.midterm_exam ?? null,
-      second_monthly: old?.second_monthly ?? null,
-      final_exam: old?.final_exam ?? null
+      [stage]: value
     };
 
-    payload[stage] = mark;
+    let result;
 
-    const result = old
-      ? await db.from("exam_marks").update(payload).eq("id", old.id)
-      : await db.from("exam_marks").insert(payload);
+    if (oldRecord) {
+      result = await db.from("exam_marks")
+        .update(payload)
+        .eq("id", oldRecord.id);
+    } else {
+      result = await db.from("exam_marks").insert(payload);
+    }
 
     if (result.error) {
-      toast("Could not save marks: " + result.error.message);
+      showNotice("Could not save marks: " + result.error.message, "error");
       return;
     }
   }
 
-  toast("Marks saved successfully.");
+  showNotice("Exam marks saved successfully.");
 }
-
-// ==========================================
-// SIGN OUT
-// ==========================================
-
-async function signOut() {
-  await db.auth.signOut();
-  sessionUser = null;
-  profile = null;
-  showAuth();
-  showAuthMessage("You have signed out.", false);
-}
-
-// ==========================================
-// START THE WEBSITE
-// ==========================================
 
 function setupEvents() {
-  $("authForm").addEventListener("submit", authSubmit);
-
-  $("switchText").style.display = "none";
-
-  $("signOut").onclick = signOut;
-
-  $("addStudent").onclick = () => openModal("students");
-  $("addTeacher").onclick = () => openModal("teachers");
-  $("addClass").onclick = () => openModal("classes");
-
-  $("closeModal").onclick = closeModal;
-  $("cancelModal").onclick = closeModal;
+  $("authForm").addEventListener("submit", login);
+  $("logoutBtn").addEventListener("click", logout);
   $("recordForm").addEventListener("submit", saveRecord);
 
-  $("studentSearch").addEventListener("input", renderStudents);
-  $("teacherSearch").addEventListener("input", renderTeachers);
-  $("classSearch").addEventListener("input", renderClasses);
+  $("addStudentBtn").addEventListener("click", () => openModal("students"));
+  $("addTeacherBtn").addEventListener("click", () => openModal("teachers"));
+  $("addClassBtn").addEventListener("click", () => openModal("classes"));
 
-  $("attendanceClass").addEventListener("change", renderAttendanceList);
-  $("attendanceDate").addEventListener("change", renderAttendanceList);
-  $("saveAttendance").onclick = saveAttendance;
+  $("closeModal").addEventListener("click", closeModal);
+  $("cancelModal").addEventListener("click", closeModal);
 
-  ["marksClass", "marksStage", "marksSubject"].forEach(id => {
-    $(id).addEventListener("change", renderMarksList);
+  $("loadAttendance").addEventListener("click", loadAttendance);
+  $("saveAttendance").addEventListener("click", saveAttendance);
+
+  $("loadMarks").addEventListener("click", loadMarks);
+  $("saveMarks").addEventListener("click", saveMarks);
+
+  $("studentSearch").addEventListener("input", event => renderStudents(event.target.value));
+  $("teacherSearch").addEventListener("input", event => renderTeachers(event.target.value));
+
+  $("menuBtn").addEventListener("click", () => {
+    $("sidebar").classList.toggle("open");
   });
 
-  $("saveMarks").onclick = saveMarks;
-  $("printReport").onclick = () => window.print();
-  $("menuToggle").onclick = () => $("sidebar").classList.toggle("open");
-
-  document.querySelectorAll(".nav-link").forEach(button => {
-    button.onclick = () => go(button.dataset.page);
+  $("nav").addEventListener("click", event => {
+    const button = event.target.closest("[data-page]");
+    if (button) go(button.dataset.page);
   });
 
   document.addEventListener("click", event => {
-    const edit = event.target.closest("[data-edit]");
-    if (edit) {
-      const type = edit.dataset.edit;
-      const record = records[type].find(x => x.id === edit.dataset.id);
-      if (record) openModal(type, record);
+    const editButton = event.target.closest("[data-edit]");
+    const deleteButton = event.target.closest("[data-delete]");
+    const gotoButton = event.target.closest("[data-goto]");
+
+    if (editButton) {
+      const table = editButton.dataset.edit;
+      const id = editButton.dataset.id;
+      const list = table === "students" ? students :
+        table === "teachers" ? teachers : classes;
+      const record = list.find(item => String(item.id) === String(id));
+      if (record) openModal(table, record);
     }
 
-    const del = event.target.closest("[data-delete]");
-    if (del) deleteRecord(del.dataset.delete, del.dataset.id);
+    if (deleteButton) {
+      deleteRecord(deleteButton.dataset.delete, deleteButton.dataset.id);
+    }
+
+    if (gotoButton) go(gotoButton.dataset.goto);
+  });
+
+  $("recordModal").addEventListener("click", event => {
+    if (event.target === $("recordModal")) closeModal();
   });
 }
 
 async function boot() {
-  $("year").textContent = new Date().getFullYear();
   setupEvents();
+  $("yearNow").textContent = new Date().getFullYear();
 
   const { data, error } = await db.auth.getSession();
 
-  if (error) {
-    showAuth();
-    showAuthMessage(error.message);
+  if (error || !data.session) {
+    showLogin();
     return;
   }
 
-  if (data.session) {
-    sessionUser = data.session.user;
-
-    try {
-      await loadProfile();
-      showApp();
-    } catch (error) {
-      await db.auth.signOut();
-      sessionUser = null;
-      profile = null;
-      showAuth();
-      showAuthMessage(error.message);
-    }
-  } else {
-    showAuth();
-  }
+  currentUser = data.session.user;
+  await loadProfile();
 }
 
 boot();
