@@ -28,8 +28,8 @@ A responsive school administration website with:
 ## Part 2 — Connect the website
 1. Open `app.js`.
 2. At the very top, replace:
-   - `https://jmwsqsrmhjtxunyywrun.supabase.co/rest/v1/` with your Supabase Project URL.
-   - `sb_publishable_TBXHCRinBRWjAFHWtmqLyA_x1HMBB4p` with your anon/publishable key.
+   - `PASTE_YOUR_SUPABASE_PROJECT_URL_HERE` with your Supabase Project URL.
+   - `PASTE_YOUR_SUPABASE_ANON_KEY_HERE` with your anon/publishable key.
 3. Save the file.
 
 The anon/publishable key is intended for browser use. Your database is protected by the Row Level Security policies in `supabase-schema.sql`. Never put a service-role key in frontend code.
@@ -91,3 +91,11 @@ GitHub menus can look different on mobile. If you cannot see Settings, open the 
 - **Profile not ready:** check that the SQL setup ran successfully and that the profile row exists.
 - **Permission denied / empty records:** ensure your account role is `admin` in `public.profiles`, then sign out and back in.
 - **Website not found:** check GitHub Pages deployment status and make sure `index.html` is in the repository root.
+
+
+## Attendance and exam marks upgrade
+1. Run `attendance-marks-schema.sql` in Supabase SQL Editor.
+2. Upload the updated `index.html`, `styles.css`, and `app.js` to your GitHub repository.
+3. IMPORTANT: before replacing `app.js`, copy your existing live `SUPABASE_URL` and `SUPABASE_ANON_KEY` values into the first two lines of the upgraded file. Keep the Publishable/anon key only; never use a service_role key.
+4. Attendance is saved once per student per date. Marks are stored separately by subject and academic year. First/second monthly marks are out of 20; midterm/final exam components are out of 80.
+5. Students must already exist and have a class assigned before attendance or marks can be entered.
